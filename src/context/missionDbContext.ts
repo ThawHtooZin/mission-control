@@ -7,6 +7,10 @@ export type DbCtx = {
   error: string | null
   persist: () => void
   persistImmediate: () => Promise<void>
+  /** Flush and download the full SQLite file (library, plans, orbit notes, meta). */
+  exportDatabaseBackup: () => Promise<void>
+  /** Replace IndexedDB DB from a `.sqlite` backup, then reload the app. */
+  importDatabaseBackup: (file: File) => Promise<void>
 }
 
 export const MissionDbContext = createContext<DbCtx | null>(null)

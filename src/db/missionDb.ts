@@ -58,6 +58,44 @@ CREATE TABLE IF NOT EXISTS orbit_notes (
 
 export type MissionDb = Database
 
+const SQLITE_MAGIC = 'SQLite format 3'
+
+export function isSqliteFileHeader(data: Uint8Array): boolean {
+  if (data.length < 16) return false
+  const head = new TextDecoder('latin1').decode(data.slice(0, 15))
+  return head === SQLITE_MAGIC && data[15] === 0
+}
+
+export function validateMissionDbStructure(db: MissionDb): void {
+  const r = db.exec(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('tasks','plan_meta')",
+  )
+  const names = new Set(
+    (r[0]?.values ?? []).map((row) => String(row[0])),
+  )
+  if (!names.has('tasks') || !names.has('plan_meta')) {
+    throw new Error(
+      'This file is not a Mission Control backup (expected tasks and plan_meta tables).',
+    )
+  }
+}
+
+/** Open bytes as SQLite and ensure app schema exists (safe for older backups). */
+export async function openMissionDatabaseFromBuffer(
+  data: Uint8Array,
+): Promise<MissionDb> {
+  const SQL = await getSqlJs()
+  const db = new SQL.Database(data)
+  try {
+    db.exec(SCHEMA)
+    validateMissionDbStructure(db)
+    return db
+  } catch (e) {
+    db.close()
+    throw e
+  }
+}
+
 let persistTimer: ReturnType<typeof setTimeout> | null = null
 
 export function schedulePersistMissionDb(db: MissionDb): void {
